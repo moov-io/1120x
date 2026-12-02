@@ -4,4 +4,9 @@
 
 package _120x
 
-const Version = "v0.1.2"
+// Version is the version of 1120x. Release builds can set it from the git tag with
+//
+//	-ldflags "-X github.com/moov-io/1120x.Version=vX.Y.Z"
+//
+// Otherwise it is read from the Go build info, or is "dev" for a local build.
+var Version = "dev"
