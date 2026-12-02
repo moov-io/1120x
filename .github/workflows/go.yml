@@ -15,7 +15,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest] # TODO(adam): support windows-latest with libxml2
+        # gokogiri does not build with the libxml2 and gcc versions on newer Ubuntu images.
+        os: [ubuntu-24.04, macos-latest] # TODO(adam): support windows-latest with libxml2
     steps:
     # Install some dependencies, see the jbowtie/ratago for more information
     #
