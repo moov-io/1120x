@@ -2,21 +2,21 @@
 
 Wow, we really appreciate that you even looked at this section! We are trying to make the worlds best atomic building blocks for financial services that accelerate innovation in banking and we need your help!
 
-You only have a fresh set of eyes once! The easiest way to contribute is to give feedback on the documentation that you are reading right now. This can be as simple as sending a message to our Google Group with your feedback or updating the markdown in this documentation and issuing a pull request.
+You only have a fresh set of eyes once! The easiest way to contribute is to give feedback on the documentation that you are reading right now. This can be as simple as sending a message on our [Slack workspace](https://slack.moov.io/) with your feedback or updating the markdown in this documentation and issuing a pull request.
 
-Stability is the hallmark of any good software. If you find an edge case that isn't handled please open an GitHub issue with the example data so that we can make our software more robust for everyone. We also welcome pull requests if you want to get your hands dirty.
+Stability is the hallmark of any good software. If you find an edge case that isn't handled please open a GitHub issue with the example data so that we can make our software more robust for everyone. We also welcome pull requests if you want to get your hands dirty.
 
-Have a use case that we don't handle; or handle well! Start the discussion on our Google Group or open a GitHub Issue. We want to make the project meet the needs of the community and keeps you using our code.
+Have a use case that we don't handle, or handle well? Start the discussion on our [Slack workspace](https://slack.moov.io/) or open a GitHub Issue. We want to make the project meet the needs of the community and keeps you using our code.
 
 Please review our [Code of Conduct](https://github.com/moov-io/ach/blob/master/CODE_OF_CONDUCT.md) to ensure you agree with the values of this project.
 
 We use GitHub to manage reviews of pull requests.
 
-* If you have a trivial fix or improvement, go ahead and create a pull request, addressing (with `@...`) one or more of the maintainers (see [AUTHORS.md](AUTHORS.md)) in the description of the pull request.
+* If you have a trivial fix or improvement, go ahead and create a pull request with a description of the change.
 
 * If you plan to do something more involved, first propose your ideas in a Github issue. This will avoid unnecessary work and surely give you and us a good deal of inspiration.
 
-* Relevant coding style guidelines are the [Go Code Review Comments](https://code.google.com/p/go-wiki/wiki/CodeReviewComments) and the _Formatting and style_ section of Peter Bourgon's [Go: Best Practices for Production Environments](http://peter.bourgon.org/go-in-production/#formatting-and-style).
+* Relevant coding style guidelines are the [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments) and the _Formatting and style_ section of Peter Bourgon's [Go: Best Practices for Production Environments](https://peter.bourgon.org/go-in-production/#formatting-and-style).
 
 * When in doubt follow the [Go Proverbs](https://go-proverbs.github.io/)
 
@@ -24,19 +24,16 @@ We use GitHub to manage reviews of pull requests.
 
 ## Getting the code
 
-We recommend using additional git remote's for pushing/pulling code. Go cares about where the `1120x` project lives relative to `GOPATH`.
-
-First, pull down our source code:
+This project uses [Go Modules](https://go.dev/blog/using-go-modules) and Go 1.26 or higher. See the [Go install instructions](https://go.dev/doc/install) for help setting up Go. You can clone the repository into any directory.
 
 ```
 $ git clone git@github.com:moov-io/1120x.git
+$ cd 1120x
 ```
 
-Then, add your (or another user's) fork.
+Then add your (or another user's) fork as a remote.
 
 ```
-$ cd $GOPATH/src/github.com/moov-io/1120x
-
 $ git remote add $user git@github.com:$user/1120x.git
 
 $ git fetch $user
