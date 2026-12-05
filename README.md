@@ -1,126 +1,187 @@
 # 1120x
 
-The project is irs sub project to support IRS Modernized e-File Forms 1120, 1120S, and 1120-F for Tax Year 2020 and beyond.
+1120x is a Go library for IRS Modernized e-File (MeF) returns.
 
-1120x is a subset of [moov.io IRS](https://github.com/moov-io/irs) project. It'll support Modernized e-File payload production for the 1120 family forms for tax year 2020 and beyond.
+Today the Go code can parse IRS Form 990 MeF return XML and can render those returns to HTML and PDF. The library does not build or render Form 1120, 1120S, 1120-F, or 1120-POL returns. `CreateReturn` accepts only `ReturnTypeCd` `990`. A different return type fails with `failed to create tax return`.
 
-    - 1120        U.S. Corporation Income Tax Return.
-    - 1120S       U.S. Income Tax Return for an S Corporation.
-    - 1120-F      U.S. Income Tax Return of a Foreign Corporation.
-    - 1120-POL    U.S. Income Tax Return for Certain Political Organizations.
+The repository also includes IRS stylesheets for other form families and tax years. See [Bundled stylesheets](#bundled-stylesheets). The Go parser and PDF API use those files only for IRS 990 returns whose `returnVersion` year matches a bundled stylesheet directory.
 
-Suport for more business related form types will be added in subsequent version updates.
+## Table of contents
 
+- [Prerequisites](#prerequisites)
+- [Quick start](#quick-start)
+- [PDF generation](#pdf-generation)
+- [Bundled stylesheets](#bundled-stylesheets)
+- [SOAP transmission](#soap-transmission)
+- [Generating Go types from XSD files](#generating-go-types-from-xsd-files)
+- [Getting help](#getting-help)
+- [Supported and tested platforms](#supported-and-tested-platforms)
+- [Contributing](#contributing)
+- [License](#license)
 
-## Terminology
+## Prerequisites
 
-- Manifest
+You need Go 1.26 or higher. See the [Go install instructions](https://go.dev/doc/install).
 
-    "ManifestXML" is a manifest.xml file, which provides information about the Submission.
+The library links to libxml2 and libxslt, and it calls `xsltproc` to turn XML into HTML (the default generator mode). PDF output also needs `wkhtmltopdf` on your `PATH`.
 
-- Return
+On Debian or Ubuntu, install the development packages:
 
-    "Return" is return schema for irs forms.
-    example : Return990.xsd
+```
+sudo apt-get update
+sudo apt-get install -y pkg-config libxml2-dev libxslt1-dev xsltproc
+```
 
-- Submission
+Install `wkhtmltopdf` and put it on your `PATH`. The Linux CI job on Ubuntu 24.04 installs the [wkhtmltox 0.12.6.1-3 jammy package](https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6.1-3/wkhtmltox_0.12.6.1-3.jammy_amd64.deb) and the font packages `xfonts-75dpi` and `xfonts-base`.
 
-    An IRS submission consists of XML data and optional binary attachments (PDF Files), which are packaged and compressed into a zip file.
-    In this project submission zip archive is called submission.
+On macOS, the CI job installs:
 
-## Features
+```
+brew install pkg-config libxml2 libxslt icu4c
+```
 
-### Irs e-file logic
+It then installs the [wkhtmltox 0.12.6-2 macOS package](https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6-2/wkhtmltox-0.12.6-2.macos-cocoa.pkg) and adds `/usr/local/bin` to `PATH`.
 
-1120x project is to get transmission (submission) file structures for internet filing (IFA) and application-to-application (A2A).
-Both channels use simple object access protocol (SOAP) with attachments.
-We can get envelope and attachments of SOAP message from JSON or XML input file using 1120x project.
+Without these packages, `go build ./...` fails with `Package libxml-2.0 was not found in the pkg-config search path`. Without `wkhtmltopdf`, PDF tests fail with `wkhtmltopdf not found`.
 
-IrsTransmissionFile is interface for irs transmission file instance.
-there are 2 main functions to get data.
-- SOAPEnvelope
-- SOAPAttachment
+## Quick start
 
-User can create SOAP message of return or state using 1120x package easily.
+The following program reads the sample 990 return, builds one HTML file and one PDF file for each form in the return, and writes the PDF files to the current directory. Run it from the root of a 1120x clone so that it can find `test/testdata/irs990_return.xml`. The generator loads stylesheets from the `data/mef/Stylesheets` directory in this module.
 
+```go
+package main
 
-Main focus of this project is to convert from JSON and/or XML input to irs e-file structure (i.e. raw data of SOAP envelope and attachments).
+import (
+	"fmt"
+	"os"
 
-Produced SOAP data must satisfy the Assurance Testing System (ATS) requirements set out by the IRS for all supported form types.
+	"github.com/moov-io/1120x/pkg/pdf_generator"
+)
 
+func main() {
+	input, err := os.ReadFile("test/testdata/irs990_return.xml")
+	if err != nil {
+		panic(err)
+	}
 
-| Input      | Output     |
-|------------|------------|
-| JSON       | JSON       |
-| XML        | XML        |
-|            | Irs e-file |
-|            | SQL        |
+	ret, err := pdf_generator.CreateReturn(input)
+	if err != nil {
+		panic(err)
+	}
 
+	form, err := pdf_generator.CreateReturnForm(ret)
+	if err != nil {
+		panic(err)
+	}
 
-### Go Codes from XSD files
-We should get golang codes from xsd files that provided irs.
-There are many method to get go code from XSD, but perfect tool (application) for this don't exist. Because there are many problems about xml version, tags, etc.
+	generator, err := pdf_generator.GetHtmlGenerator(form, nil, pdf_generator.GeneratorApplicationMode)
+	if err != nil {
+		panic(err)
+	}
 
-To get go code from XSD files, we can use xsdgen (https://godoc.org/aqwari.net/xml/cmd/xsdgen) and following steps.  <br/>
-1. create a merged xsd file <br/>
-xsdgen don't support include tag, so should create a merged xsd file to import other xsd file instead of include tag.  <br/>
-2. remove repeated go structures <br/>
-any go structures can be repeated in generated code, so the structures need to be removed manually.
-3. change field value to pointer, add json tag <br/>
-if field have omitempty tag, we need to change pointer the field, add json tag of omitempty.
-4. remove unnecessary xml namespace <br/>
+	htmls, err := generator.GenerateHtml()
+	if err != nil {
+		panic(err)
+	}
 
-### PDF
+	pdfs, err := generator.GeneratePDF(htmls)
+	if err != nil {
+		panic(err)
+	}
 
-Other feature of the package is to create pdf file from XML and XSD files.
+	for i, pdf := range pdfs {
+		name := fmt.Sprintf("990-%d.pdf", i)
+		if err := os.WriteFile(name, pdf, 0600); err != nil {
+			panic(err)
+		}
+		fmt.Printf("wrote %s (%d bytes)\n", name, len(pdf))
+	}
+}
+```
 
-| Input      | Output     |
-|------------|------------|
-| XML        | PDF        |
+On the sample file, this flow creates 6 PDF files (Form 990 and Schedules A, B, D, M, and O). The sample uses `returnVersion="2019v1.0"`, so the generator applies the 2019 stylesheets.
 
+## PDF generation
 
-### PDF Generator
+The IRS publishes XSLT stylesheets that transform return XML into HTML. This library then converts that HTML to PDF with [go-wkhtmltopdf](https://github.com/SebastiaanKlippert/go-wkhtmltopdf) (based on `wkhtmltopdf`).
 
-The IRS publishes stylesheets that can be used to transform XML document into HTML.
-Specifically, these XSLT (eXtensible Stylesheet Language Transformation) files are distributed each year by the IRS so that tax preparers can generate tools that submit tax filings in the proper format.
+```
+XML -> HTML -> PDF
+```
 
-To generate pdf from stylesheets and input xml (return.xml)
+Use the Go API in [Quick start](#quick-start) as the supported path. `CreateReturnForm` wraps each form in the structure that the stylesheets expect:
 
-- XML -> HTML -> PDF<br/>
-  we don't create pdf for any return from input xml and stylesheets.<br/>
-  we should use html as temporary result.
+```
+/AppData/SubmissionHeaderAndDocument/ReturnHeader
+/AppData/SubmissionHeaderAndDocument/SubmissionDocument
+```
 
-XML -> HTML <br/>
-There are 2 methods to get html in 1120x package.  <br/>
+If you call `xsltproc` yourself, you must supply that wrapper. This command exits 0, but the HTML does not contain the return data:
 
-- To use github.com/jbowtie/ratago/xslt <br/>
-the method used go package, but there is a problem that XSD parameters are invalid sometimes. <br/>
-- To use http://xmlsoft.org/XSLT/xsltproc.html  <br/>
-the method should use application file (xsltproc), but above problem is fixed.
+```
+xsltproc data/mef/Stylesheets/2019/IRS990.xsl test/testdata/irs990_return.xml
+```
 
-HTML -> PDF <br/>
-Used go-wkhtmltopdf to convert pdf file. (based wkhtmltopdf)
+`GetHtmlGenerator` has two modes:
 
-After implement main features, we should merge https://github.com/moov-io/irs and https://github.com/moov-io/1120x.
+- `GeneratorApplicationMode` (the default) runs the `xsltproc` program. See the [libxslt project](https://gitlab.gnome.org/GNOME/libxslt) for that tool.
+- `GeneratorPackageMode` uses the [ratago](https://github.com/jbowtie/ratago) Go package. Some stylesheet parameters are invalid in this mode.
 
-## Getting Help
+The generated HTML can reference IRS assets at absolute paths such as `/mef/rrprd/sdi/versioned/...` for CSS, images, and JavaScript. Those files are not bundled in this repository, so the PDF output may omit those assets.
 
- channel | info
- ------- | -------
- [Project Documentation](https://docs.moov.io/) | Our project documentation available online.
- Twitter [@moov](https://twitter.com/moov)	| You can follow Moov.io's Twitter feed to get updates on our project(s). You can also tweet us questions or just share blogs or stories.
- [GitHub Issue](https://github.com/moov-io) | If you are able to reproduce a problem please open a GitHub Issue under the specific project that caused the error.
- [moov-io slack](https://slack.moov.io/) | Join our slack channel (`#irs`) to have an interactive discussion about the development of the project.
+## Bundled stylesheets
 
-## Supported and Tested Platforms
+The stylesheets are in `data/mef/Stylesheets/<year>/`. This table lists what is in the tree today. This is not a list of forms that the Go API can parse.
 
-- 64-bit Linux (Ubuntu, Debian) and macOS
+| Year | Bundled form stylesheets | Compiles on its own |
+|------|--------------------------|---------------------|
+| 2014–2016 | IRS 1120 and IRS 1120 Eliminations or Adjustments only | No. These years are missing `PopulateTemplate.xsl`, `CommonPathRef.xsl`, `AddHeader.xsl`, and `AddOnTable.xsl`. |
+| 2017 | A small 1120 and 1040-schedule set, plus IRS 4136, 4562, and 7004 | No. The shared files above are missing, and some `*Style.xsl` files are missing. |
+| 2018 | A broader 1040 and 1120 family set, plus other forms | No. The shared files above are missing, and many `*Style.xsl` files are missing. |
+| 2019 | A large set (more than 300 form stylesheets), including IRS 990 and its schedules, the 1120 family (1120, 1120-S, 1120-F, 1120-POL, and others), 1040, 94x, 2290, 8849, and many other IRS forms | Yes. This is the year that the 990 sample and the Go renderer use when `returnVersion` starts with `2019`. |
+| 2020 | IRS 720, 941 (and schedules), 94x PIN registration, 2290, 6197, 6627, 8833, 8849 (and schedules), 8974, and Payment2. There are no 990 or 1120 stylesheets for 2020. | Yes. The Go API still does not parse these forms. |
+
+There are no stylesheets in this repository for years after 2020.
+
+Do not run `xsltproc` on the 2014–2018 form files and expect a successful compile. Those directories do not include the shared IRS files that the form stylesheets import.
+
+## SOAP transmission
+
+`pkg/irs_990` can parse a 990 return, a submission manifest, and a submission zip file. `pkg/efile` can build a SOAP envelope and SOAP attachments for an IRS 990 IFA or A2A transmission file (`Irs990TransmissionFile.SOAPEnvelope` and `SOAPAttachment`).
+
+The library reads and writes XML. Some structs have JSON tags, but the library does not parse JSON input and does not write SQL.
+
+## Generating Go types from XSD files
+
+The Go types in this repository come from IRS XSD files. One way to generate types is [xsdgen](https://pkg.go.dev/aqwari.net/xml/cmd/xsdgen). The tool does not handle every IRS schema feature, so the process is manual:
+
+1. Create a merged XSD file. `xsdgen` does not support the `include` tag, so replace `include` with `import` in a merged file.
+2. Remove repeated Go structures from the generated code.
+3. When a field has an `omitempty` tag, change the field to a pointer and add a JSON `omitempty` tag.
+4. Remove unnecessary XML namespaces.
+
+## Getting help
+
+| Channel | Info |
+| ------- | ---- |
+| [Moov documentation](https://docs.moov.io/) | General Moov documentation. |
+| [X @moov](https://x.com/moov) | Updates about Moov projects. |
+| [GitHub Issues](https://github.com/moov-io/1120x/issues) | If you can reproduce a problem, open an issue on this repository. |
+| [moov-io Slack](https://slack.moov.io/) | Join the Slack workspace to discuss the project. |
+
+## Supported and tested platforms
+
+- Debian 13 (libxml2 2.9.14 and libxslt 1.1.35)
+- Ubuntu 24.04 (CI)
+- macOS (CI)
+
+The Linux CI job uses `ubuntu-24.04` because gokogiri does not build with the libxml2 and gcc versions on newer Ubuntu images. Windows is not in the CI matrix.
 
 ## Contributing
 
-Yes please! Please review our [Contributing guide](CONTRIBUTING.md) and [Code of Conduct](https://github.com/moov-io/ach/blob/master/CODE_OF_CONDUCT.md) to get started! Checkout our [issues for first time contributors](https://github.com/moov-io/1120x/issues) for something to help out with.
+Yes please! Please review our [Contributing guide](CONTRIBUTING.md) and [Code of Conduct](https://github.com/moov-io/ach/blob/master/CODE_OF_CONDUCT.md) to get started. See [open issues](https://github.com/moov-io/1120x/issues) for something to help with.
 
-This project uses [Go Modules](https://github.com/golang/go/wiki/Modules) and uses Go 1.14 or higher. See [Golang's install instructions](https://golang.org/doc/install) for help setting up Go. You can download the source code and we offer [tagged and released versions](https://github.com/moov-io/1120x/releases/latest) as well. We highly recommend you use a tagged release for production.
+This project uses [Go Modules](https://go.dev/blog/using-go-modules) and Go 1.26 or higher. See the [Go install instructions](https://go.dev/doc/install) for help setting up Go. You can download the source code, and we offer [tagged and released versions](https://github.com/moov-io/1120x/releases/latest) as well. We highly recommend you use a tagged release for production.
 
 ### Test Coverage
 
