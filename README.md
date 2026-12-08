@@ -1,8 +1,10 @@
 # 1120x
 
-1120x is a Go library for IRS Modernized e-File (MeF) returns.
+1120x is a Go library for IRS Modernized e-File (MeF) returns. The goal of this project is to support as many IRS 1120-family and related e-file forms as it can.
 
-Today the Go code can parse IRS Form 990 MeF return XML and can render those returns to HTML and PDF. The library does not build or render Form 1120, 1120S, 1120-F, or 1120-POL returns. `CreateReturn` accepts only `ReturnTypeCd` `990`. A different return type fails with `failed to create tax return`.
+Today, IRS Form 990 is the only form that the Go code supports. The code can parse IRS Form 990 MeF return XML and can render those returns to HTML and PDF. `CreateReturn` accepts only `ReturnTypeCd` `990`. A different return type fails with `failed to create tax return`.
+
+Development is limited right now, so contributions that add other forms are welcome. See [Adding a form](CONTRIBUTING.md#adding-a-form) in the contributing guide.
 
 The repository also includes IRS stylesheets for other form families and tax years. See [Bundled stylesheets](#bundled-stylesheets). The Go parser and PDF API use those files only for IRS 990 returns whose `returnVersion` year matches a bundled stylesheet directory.
 

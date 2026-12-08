@@ -41,6 +41,18 @@ $ git fetch $user
 
 Now, feel free to branch and push (`git push $user $branch`) to your remote and send us Pull Requests!
 
+## Adding a form
+
+Today, IRS Form 990 is the only form that the Go code supports. The goal of this project is to support as many IRS 1120-family and related e-file forms as it can. Development is limited right now, so pull requests that add other forms are welcome.
+
+First, open an issue to propose the form. Then use the IRS 990 code in `pkg/irs_990` as a model:
+
+1. Add Go types for the form from the IRS XSD. See [Generating Go types from XSD files](README.md#generating-go-types-from-xsd-files).
+2. Implement the `utils.Return` interface (`Parse`, `InspectData`, `ReturnVersion`, `ReturnYear`, and `ReturnType`).
+3. Add the form's `ReturnTypeCd` to the switch in `CreateReturn` in `pkg/pdf_generator/xmls.go`.
+4. Make sure that `data/mef/Stylesheets/<year>/` has the IRS stylesheet for the form. The generator looks for `IRS<form code>.xsl`, for example `IRS990.xsl` or `IRS990ScheduleA.xsl`. The stylesheet must also have the shared files that it includes.
+5. Add sample XML and tests for the form.
+
 ## Pull Requests
 
 A good quality PR will have the following characteristics:
