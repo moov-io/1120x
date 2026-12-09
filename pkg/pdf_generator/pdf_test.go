@@ -5,13 +5,16 @@
 package pdf_generator
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jbowtie/ratago/xslt"
 	"github.com/moov-io/1120x/pkg/irs_990"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestPdfGenerator(t *testing.T) {
@@ -82,4 +85,21 @@ func TestUnusedStructs(t *testing.T) {
 	_, err = runHtmlConvertWithOptions("test", doc, options)
 	assert.NotNil(t, err)
 
+}
+
+func TestGeneratePDF_KeepsEachResult(t *testing.T) {
+	// The second document is smaller than the first one. If each result
+	// shares one buffer, the second PDF writes over the start of the first.
+	long := HtmlData("<html><body>" + strings.Repeat("<p>Moov 1120x PDF test page.</p>", 400) + "</body></html>")
+	short := HtmlData("<html><body><p>short</p></body></html>")
+
+	g := &htmlGenerator{}
+	pdfs, err := g.GeneratePDF([]HtmlData{long, short})
+	require.NoError(t, err)
+	require.Len(t, pdfs, 2)
+
+	for i, pdf := range pdfs {
+		require.True(t, bytes.HasPrefix(pdf, []byte("%PDF")), "pdf %d", i)
+		require.Equal(t, 1, bytes.Count(pdf, []byte("%%EOF")), "pdf %d", i)
+	}
 }

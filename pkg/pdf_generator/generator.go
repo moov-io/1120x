@@ -81,7 +81,8 @@ func (g *htmlGenerator) GeneratePDF(htmls []HtmlData) ([]PdfData, error) {
 		if err != nil {
 			return nil, err
 		}
-		pdfs = append(pdfs, tmltopdf.Bytes())
+		// Copy the bytes. The next Create() writes into the same buffer.
+		pdfs = append(pdfs, bytes.Clone(tmltopdf.Bytes()))
 		tmltopdf.ResetPages()
 	}
 	return pdfs, nil
