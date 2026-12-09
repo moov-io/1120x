@@ -6,7 +6,7 @@ Today, IRS Form 990 is the only form that the Go code supports. The code can par
 
 Development is limited right now, so contributions that add other forms are welcome. See [Adding a form](CONTRIBUTING.md#adding-a-form) in the contributing guide.
 
-The repository also includes IRS stylesheets for other form families and tax years. See [Bundled stylesheets](#bundled-stylesheets). The Go parser and PDF API use those files only for IRS 990 returns whose `returnVersion` year matches a bundled stylesheet directory.
+The repository also includes IRS stylesheets for other form families and tax years. See [Bundled stylesheets](#bundled-stylesheets). The parser does not read these files. The PDF API uses them only for IRS 990 returns. It loads `IRS<form>.xsl` from the directory for the `returnVersion` year. Only the 2019 directory has `IRS990.xsl`.
 
 ## Table of contents
 
@@ -129,7 +129,7 @@ xsltproc data/mef/Stylesheets/2019/IRS990.xsl test/testdata/irs990_return.xml
 - `GeneratorApplicationMode` (the default) runs the `xsltproc` program. See the [libxslt project](https://gitlab.gnome.org/GNOME/libxslt) for that tool.
 - `GeneratorPackageMode` uses the [ratago](https://github.com/jbowtie/ratago) Go package. Some stylesheet parameters are invalid in this mode.
 
-The generated HTML can reference IRS assets at absolute paths such as `/mef/rrprd/sdi/versioned/...` for CSS, images, and JavaScript. Those files are not bundled in this repository, so the PDF output may omit those assets.
+The generated HTML can reference IRS assets at absolute paths such as `/mef/rrprd/sdi/versioned/...` for CSS, images, and JavaScript. Copies of some of these files are in `data/mef/rrprd/` (common images, and the 2018 and 2019 styles, scripts, and images). The HTML uses absolute paths, so the PDF output may omit those assets.
 
 ## Bundled stylesheets
 
@@ -140,8 +140,8 @@ The stylesheets are in `data/mef/Stylesheets/<year>/`. This table lists what is 
 | 2014–2016 | IRS 1120 and IRS 1120 Eliminations or Adjustments only | No. These years are missing `PopulateTemplate.xsl`, `CommonPathRef.xsl`, `AddHeader.xsl`, and `AddOnTable.xsl`. |
 | 2017 | A small 1120 and 1040-schedule set, plus IRS 4136, 4562, and 7004 | No. The shared files above are missing, and some `*Style.xsl` files are missing. |
 | 2018 | A broader 1040 and 1120 family set, plus other forms | No. The shared files above are missing, and many `*Style.xsl` files are missing. |
-| 2019 | A large set (more than 300 form stylesheets), including IRS 990 and its schedules, the 1120 family (1120, 1120-S, 1120-F, 1120-POL, and others), 1040, 94x, 2290, 8849, and many other IRS forms | Yes. This is the year that the 990 sample and the Go renderer use when `returnVersion` starts with `2019`. |
-| 2020 | IRS 720, 941 (and schedules), 94x PIN registration, 2290, 6197, 6627, 8833, 8849 (and schedules), 8974, and Payment2. There are no 990 or 1120 stylesheets for 2020. | Yes. The Go API still does not parse these forms. |
+| 2019 | A large set (more than 300 form stylesheets), including IRS 990 and its schedules, the 1120 family (1120, 1120-S, 1120-F, 1120-POL, and others), 1040, 94x, 2290, 8849, and many other IRS forms | Partly. Form files such as `IRS990.xsl` have their shared includes. `MasterStyle.xsl` includes `IRS8990Style.xsl` and `IRS8993Style.xsl`, which are missing. The 990 sample and the Go renderer use this year when `returnVersion` starts with `2019`. |
+| 2020 | IRS 720, 941 (and schedules), 94x PIN registration, 2290, 6197, 6627, 8833, 8849 (and schedules), 8974, and Payment2. There are no 990 or 1120 stylesheets for 2020. | Partly. The top-level form stylesheets have their shared includes. The copies in `TY2020 (Quarterly Forms)/` include `PopulateTemplate.xsl` and other shared files from that subdirectory, and those files are not there. The Go API does not parse these forms. |
 
 There are no stylesheets in this repository for years after 2020.
 
@@ -149,7 +149,7 @@ Do not run `xsltproc` on the 2014–2018 form files and expect a successful comp
 
 ## SOAP transmission
 
-`pkg/irs_990` can parse a 990 return, a submission manifest, and a submission zip file. `pkg/efile` can build a SOAP envelope and SOAP attachments for an IRS 990 IFA or A2A transmission file (`Irs990TransmissionFile.SOAPEnvelope` and `SOAPAttachment`).
+`pkg/irs_990` can parse a 990 return (`Return.Parse`). Its manifest structs can unmarshal from XML. `Irs990File.ZipData` writes a submission zip file. The library does not read zip files. `pkg/efile` can build a SOAP envelope and SOAP attachments for an IRS 990 IFA transmission file (`Irs990TransmissionFile.SOAPEnvelope` and `SOAPAttachment`). The header type is `IFATransmissionHeaderType`. There is no A2A header type.
 
 The library reads and writes XML. Some structs have JSON tags, but the library does not parse JSON input and does not write SQL.
 
