@@ -4,14 +4,14 @@ go 1.26.0
 
 require (
 	github.com/SebastiaanKlippert/go-wkhtmltopdf v1.9.4
-	github.com/antchfx/xmlquery v1.5.2
+	github.com/antchfx/xmlquery v1.6.0
 	github.com/jbowtie/gokogiri v0.0.0-20250107075044-de0f9d4877a5
 	github.com/jbowtie/ratago v0.0.0-20200401224626-3140c0a9b186
 	github.com/stretchr/testify v1.12.1
 )
 
 require (
-	github.com/antchfx/xpath v1.3.9 // indirect
+	github.com/antchfx/xpath v1.4.0 // indirect
 	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/net v0.63.0 // indirect
